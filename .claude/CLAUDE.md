@@ -471,6 +471,115 @@ Grep pattern="TODO" glob="*.ts"
 
 ---
 
+## Cross-Repo Coordination (f4-os ↔ f4-public)
+
+### Architecture
+
+f4-public is the **public-facing companion** to f4-os. Data flows bidirectionally:
+
+```
+f4-os (Hub)                         f4-public (Spoke)
+├── Source of truth                 ├── User-facing display
+├── Owns sync contract              ├── Consumes sync data
+├── RFC/architecture issues         ├── Implementation issues
+└── Sends: deals, profiles          └── Sends: corrections (future)
+```
+
+### Issue Management
+
+**Where issues live:**
+
+| Issue Type | Primary Repo | References |
+|------------|--------------|------------|
+| RFC/Architecture decisions | f4-os | Links to f4-public impl |
+| Sync contract changes | f4-os | Creates f4-public issue |
+| User-facing features | f4-public | Links to f4-os RFC |
+| Schema changes (synced tables) | Both | Coordinated PRs |
+
+**Use the cross-repo template:** `.github/ISSUE_TEMPLATE/cross-repo-feature.md`
+
+### Sync Contract
+
+**Canonical documentation:** `docs/sync-contract.md` (f4-os is source of truth)
+
+**Current version:** v1
+**Endpoints:**
+- `POST /api/deals/sync` - Receive deals from f4-os
+- `POST /api/investors/sync` - (v2, planned)
+
+### Required Workflow Integration
+
+#### Before Planning (`/workflows:plan`)
+
+If the feature involves sync:
+1. Check `docs/sync-contract.md` for current contract
+2. Determine if contract changes are needed
+3. Create issue in f4-os if schema/contract changes required
+4. Document sync impact in plan
+
+#### Before Completing Work (`/workflows:work`)
+
+If you modified sync-related code:
+```bash
+/sync-check
+```
+
+This validates:
+- Schema compatibility with f4-os
+- Sync contract compliance
+- Data ownership rules
+- Migration coordination
+
+#### During Review (`/workflows:review`)
+
+Sync-affecting PRs automatically flag:
+- `src/db/schema.ts` changes
+- `src/app/api/*/sync/route.ts` changes
+- New migration files
+
+**BREAKING changes require:**
+- Paired PR in f4-os
+- Deploy order documentation
+- Contract version bump
+
+### Data Ownership Rules
+
+| Data | Owner | Direction | Conflict Resolution |
+|------|-------|-----------|---------------------|
+| Deal content | f4-os | → here | f4-os always wins |
+| Deck slides (R2) | f4-os | → here | f4-os always wins |
+| Investor base profile | f4-os | → here | f4-os wins initially |
+| Investor user edits | f4-public | ← f4-os | User wins |
+| Waitlist signups | f4-public | N/A | We own this |
+
+### Adding New Synced Fields
+
+1. f4-os creates issue with proposed change
+2. We add column with DEFAULT or nullable
+3. We update sync route to accept field
+4. We deploy first (ready to receive)
+5. f4-os deploys (starts sending)
+
+**Our checklist:**
+```
+- [ ] Column in schema.ts (with default)
+- [ ] Migration generated and applied
+- [ ] Route handles new field
+- [ ] /sync-check passes
+- [ ] Deployed before f4-os
+```
+
+### Labels for Cross-Repo Issues
+
+```
+cross-repo          # Touches both repos
+sync-contract       # Changes sync API
+blocked-by-f4-os    # Waiting on f4-os work
+needs-f4-os-issue   # Requires paired issue
+```
+
+---
+
 ## Key Principles
 
 1. **Security First** - Never expose internal f4-os data (emails, call insights, internal notes)
@@ -480,3 +589,4 @@ Grep pattern="TODO" glob="*.ts"
 5. **Consistency** - Mirror f4-os patterns where applicable
 6. **Compound** - Document every solved problem for future reference
 7. **Trust Layers** - Different trust levels for different user types (verified VC vs. new signup)
+8. **Sync Compliance** - Run `/sync-check` before any PR that touches sync-related code
