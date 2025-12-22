@@ -1,0 +1,8 @@
+# robots.txt for os.f4.fund
+# Block all crawlers - pages are unlisted and shared via direct link only
+
+User-agent: *
+Disallow: /
+
+# Allow only the homepage if we add one later
+# Allow: /$

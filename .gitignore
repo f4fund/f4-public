@@ -26,3 +26,12 @@ next-env.d.ts
 *.db
 *.db-shm
 *.db-wal
+
+# git worktrees
+.worktrees/
+
+# test coverage
+coverage/
+
+# vitest
+.vitest/

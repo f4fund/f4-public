@@ -1,0 +1,53 @@
+name: Claude Code Review
+
+on:
+  pull_request:
+    types: [opened, ready_for_review]
+
+jobs:
+  claude-review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Run Claude Code Review
+        id: claude-review
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Please review this pull request and provide feedback on:
+            - Code quality and TypeScript/React best practices
+            - Potential bugs or issues
+            - Performance considerations
+            - Security concerns (especially data exposure - this is a PUBLIC site)
+            - Alignment with f4-public architecture patterns
+
+            CRITICAL SECURITY CHECK:
+            - Verify no internal f4-os data is exposed (emails, call insights, timeline events)
+            - Check that R2 URLs use signed URLs with expiry
+            - Ensure no PII leaks in public pages
+
+            Use the repository's CLAUDE.md for guidance on:
+            - Compounding engineering workflows
+            - Git workflow requirements
+            - Data visibility rules
+
+            Be constructive and helpful in your feedback. Focus on actionable improvements.
+
+            Use `gh pr comment` with your Bash tool to leave your review as a comment on the PR.
+
+          claude_args: '--allowedTools "Read,Glob,Grep,Bash(gh:*)"'
+          show_full_output: true
